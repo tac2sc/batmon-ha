@@ -37,7 +37,11 @@ class BmsGroup:
 
     def fetch_voltages(self):
         try:
-            return sum((self.voltages[name] for name in self.bms_names), [])
+            # Flatten once: summing lists repeatedly copies the growing prefix.
+            voltages = []
+            for name in self.bms_names:
+                voltages.extend(self.voltages[name])
+            return voltages
         except KeyError as e:
             raise GroupNotReady(e)
 

@@ -50,7 +50,9 @@ class AmbientCache:
             if v is None:
                 return
             with self._lock:
-                ch = self._channels.setdefault(channel, _Channel())
+                ch = self._channels.get(channel)
+                if ch is None:
+                    ch = self._channels[channel] = _Channel()
                 ch.last_value = v
                 ch.last_t = time.time()
         return _cb
