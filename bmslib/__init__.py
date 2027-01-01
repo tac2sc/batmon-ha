@@ -96,7 +96,11 @@ class FuturesPool:
         # - cancelling the waiting task raises CancelledError out of wait().
         fut = self._futures[name]
         try:
-            await asyncio.wait((fut,), timeout=timeout)
+            # A notification can resolve the reply during write_gatt_char().
+            # Already-completed replies need no callback, timer or loop turn;
+            # keep the same cancellation/cleanup handling below in both paths.
+            if not fut.done():
+                await asyncio.wait((fut,), timeout=timeout)
         finally:
             self.remove(name)
             if not fut.done():

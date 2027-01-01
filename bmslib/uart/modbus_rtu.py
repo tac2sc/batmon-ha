@@ -14,12 +14,21 @@ FC_READ_INPUT = 0x04
 FC_WRITE_SINGLE = 0x06
 
 
+def _crc16_table_entry(byte):
+    for _ in range(8):
+        byte = (byte >> 1) ^ 0xA001 if byte & 1 else byte >> 1
+    return byte
+
+
+# Fixed 256-entry byte transition table, shared by all wired devices. This is
+# the same reflected 0xA001 recurrence as the bit-at-a-time implementation.
+_CRC16_TABLE = tuple(_crc16_table_entry(byte) for byte in range(256))
+
+
 def crc16_modbus(data: bytes) -> int:
     crc = 0xFFFF
     for b in data:
-        crc ^= b
-        for _ in range(8):
-            crc = (crc >> 1) ^ 0xA001 if (crc & 1) else (crc >> 1)
+        crc = (crc >> 8) ^ _CRC16_TABLE[(crc ^ b) & 0xFF]
     return crc
 
 
