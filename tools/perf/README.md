@@ -7,7 +7,8 @@ to a BMS, Bluetooth adapter, serial port, broker or Home Assistant.
 ## Requirements and scope
 
 Use Linux with readable `/proc/self/status` and `/proc/self/smaps_rollup`, and a
-Python environment with the project's existing test dependencies. The scripts
+Python environment with the project's existing test dependencies. Git must be
+installed for CPU-runner revision and working-tree metadata. The scripts
 use Unix `resource`/load-average APIs and Linux procfs; they are **not** advertised
 as cross-platform. No new production dependency is added. The benchmark root
 must be a full source checkout, including `bmslib/test/data` fixtures.
@@ -83,5 +84,6 @@ complete lifetime trace. Simulated MQTT clock advancement is independent of
 wall pacing. No physical timing, multi-hour reliability or deployment claim is
 established by these tools.
 
-Raw output records local root paths and environment metadata. Review generated
+Raw output records local root paths, process IDs, Git status and environment
+metadata. Review generated
 results separately before sharing; do not commit local logs or credentials.
