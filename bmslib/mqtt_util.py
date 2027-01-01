@@ -138,58 +138,71 @@ def publish_device_info_values(client, device_topic, device_info):
 def publish_sample(client, device_topic, sample: BmsSample):
     # j: the <device>/json/sample object. Its keys are the per-metric topic
     # names; switches and alarms are nested objects; ON/OFF is true/false.
-    j = {}
+    # The default per-metric-only path needs neither the object nor JSON number parsing.
+    j = {} if json_topics else None
     for k, v in sample_desc.items():
         topic = f"{device_topic}/{k}"
         s = round_to_n(getattr(sample, v['field']), v.get('significant_digits', 5))
         if not is_none_or_nan(s):
             mqtt_single_out(client, topic, s)
-            j[k] = _json_num(s)
+            if j is not None:
+                j[k] = _json_num(s)
 
     if sample.switches:
-        j['switch'] = {}
+        if j is not None:
+            j['switch'] = {}
         for switch_name, switch_state in sample.switches.items():
             assert isinstance(switch_state, bool)
             topic = f"{device_topic}/switch/{switch_name}"
             mqtt_single_out(client, topic, 'ON' if switch_state else 'OFF')
-            j['switch'][switch_name] = switch_state
+            if j is not None:
+                j['switch'][switch_name] = switch_state
 
     if sample.alarms:
-        j['alarm'] = {}
+        if j is not None:
+            j['alarm'] = {}
         for alarm_name, alarm_state in sample.alarms.items():
             assert isinstance(alarm_state, bool)
             topic = f"{device_topic}/alarm/{alarm_name}"
             mqtt_single_out(client, topic, 'ON' if alarm_state else 'OFF')
-            j['alarm'][alarm_name] = alarm_state
+            if j is not None:
+                j['alarm'][alarm_name] = alarm_state
 
     if sample.problem is not None:
         mqtt_single_out(client, f"{device_topic}/problem",
                         'ON' if sample.problem else 'OFF')
-        j['problem'] = bool(sample.problem)
+        if j is not None:
+            j['problem'] = bool(sample.problem)
     if sample.problem_code is not None:
         mqtt_single_out(client, f"{device_topic}/problem_code", sample.problem_code)
-        j['problem_code'] = sample.problem_code
+        if j is not None:
+            j['problem_code'] = sample.problem_code
 
     if sample.balancing_cells is not None:
         mqtt_single_out(client, f"{device_topic}/balancing", 'ON' if sample.balancing_cells else 'OFF')
-        mqtt_single_out(client, f"{device_topic}/balancing_cells", balancing_cells_str(sample.balancing_cells))
-        j['balancing'] = bool(sample.balancing_cells)
-        j['balancing_cells'] = balancing_cells_str(sample.balancing_cells)
+        cells = balancing_cells_str(sample.balancing_cells)
+        mqtt_single_out(client, f"{device_topic}/balancing_cells", cells)
+        if j is not None:
+            j['balancing'] = bool(sample.balancing_cells)
+            j['balancing_cells'] = cells
 
     if sample.battery_charging is not None:
         mqtt_single_out(client, f"{device_topic}/battery_charging",
                         'ON' if sample.battery_charging else 'OFF')
-        j['battery_charging'] = bool(sample.battery_charging)
+        if j is not None:
+            j['battery_charging'] = bool(sample.battery_charging)
     if sample.battery_mode is not None:
         mqtt_single_out(client, f"{device_topic}/battery_mode", sample.battery_mode)
-        j['battery_mode'] = sample.battery_mode
+        if j is not None:
+            j['battery_mode'] = sample.battery_mode
 
     for key, value in sample.extra_values.items():
         if not is_none_or_nan(value):
             mqtt_single_out(client, f"{device_topic}/{key}", value)
-            j[key] = value
+            if j is not None:
+                j[key] = value
 
-    if json_topics:
+    if j is not None:
         publish_json(client, f"{device_topic}/json/sample", j)
 
 

@@ -23,17 +23,23 @@ logger = get_logger()
 from collections.abc import MutableMapping
 
 
-def flatten(dictionary, parent_key='', separator='_'):
-    items = []
-    for key, value in dictionary.items():
+def _flatten_into(items, parent_key, separator, out):
+    for key, value in items:
         new_key = parent_key + separator + key if parent_key else key
         if isinstance(value, MutableMapping):
-            items.extend(flatten(value, new_key, separator=separator).items())
+            _flatten_into(value.items(), new_key, separator, out)
         elif isinstance(value, list):
-            items.extend(flatten({str(i): value[i] for i in range(len(value))}, new_key, separator=separator).items())
+            # Lists use the same string indices as mappings, without an index dict.
+            _flatten_into(((str(i), value[i]) for i in range(len(value))), new_key, separator, out)
         else:
-            items.append((new_key, value))
-    return dict(items)
+            out[new_key] = value
+
+
+def flatten(dictionary, parent_key='', separator='_'):
+    # One result dict for the whole traversal: no per-level lists/dicts to merge.
+    out = {}
+    _flatten_into(dictionary.items(), parent_key, separator, out)
+    return out
 
 
 class InfluxDBSink(BmsSampleSink):
