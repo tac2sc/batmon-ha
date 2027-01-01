@@ -196,8 +196,13 @@ async def stop_proxies() -> None:
         except Exception:
             pass
     _conns.clear()
-    for task in list(_start_tasks):
+    tasks = list(_start_tasks)
+    for task in tasks:
         task.cancel()
+    if tasks:
+        # Cancellation is only requested above. Let startup cleanup finish
+        # before tearing down the manager it may still be using.
+        await asyncio.gather(*tasks, return_exceptions=True)
     if _manager is not None:
         try:
             # habluetooth names it async_stop() but it is a plain function (6.1 and 6.26)

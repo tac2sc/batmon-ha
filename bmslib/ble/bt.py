@@ -533,7 +533,9 @@ class BtBms:
             try:
                 try:
                     await self.client.stop_notify(cs)  # stop any orphan notifies
-                except:
+                except Exception:
+                    # Ignore stale-subscription errors, not task cancellation:
+                    # shutdown must not install a fresh notification callback.
                     pass
                 await self.client.start_notify(cs, callback, **kwargs)
                 return cs
@@ -687,12 +689,14 @@ class BtBms:
             attempt = 1
             while True:
                 try:
-                    discovered = set(b.address for b in scanner.discovered_devices)
-                    ad = f' using adapter {self._adapter}' if self._adapter and not scanner_is_proxy() else ''
-                    # Case-insensitive: backends disagree on MAC case (the ESPHome
-                    # proxy reports uppercase), and an exact membership test here
-                    # would reject a device that is plainly in range (#399).
-                    if self.address.upper() not in {d.upper() for d in discovered}:
+                    devices = scanner.discovered_devices
+                    # Case-insensitive: backends disagree on MAC case (#399).
+                    # Only one address is needed; avoid building two sets on
+                    # every successful connect/retry, often in a crowded scan.
+                    target = self.address.upper()
+                    if not any(d.address.upper() == target for d in devices):
+                        discovered = set(b.address for b in devices)
+                        ad = f' using adapter {self._adapter}' if self._adapter and not scanner_is_proxy() else ''
                         raise BleakDeviceNotFoundError(
                             self.address, 'Device %s%s not discovered. Make sure it in range and is not being '
                                           'accessed by another app. (found %s)' % (
